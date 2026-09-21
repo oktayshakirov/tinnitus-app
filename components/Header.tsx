@@ -20,6 +20,7 @@ import { ContentSaver } from "@/utils/ContentSaver";
 const ROUTE_REFRESH_MAP: Record<string, string> = {
   index: "home",
   posts: "posts",
+  videos: "videos",
   sounds: "sounds",
   checkin: "checkin",
   "saved-posts": "saved-posts",
