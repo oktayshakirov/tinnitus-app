@@ -6,13 +6,8 @@ import React, {
   useEffect,
   ReactNode,
 } from "react";
-import {
-  SavedContentStorage,
-  SavedContent,
-  isBlogPostDetailUrl,
-  getContentTypeFromUrl,
-  extractSlugFromUrl,
-} from "@/utils/savedContentStorage";
+import { SavedContentStorage, SavedContent } from "@/utils/savedContentStorage";
+import { isBlogPostDetailUrl, getContentTypeFromUrl, extractSlugFromUrl } from "@/utils/blogUrl";
 
 interface SavedContentContextType {
   currentUrl: string;
