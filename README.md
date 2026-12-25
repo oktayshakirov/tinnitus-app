@@ -7,7 +7,11 @@ A comprehensive and user-friendly iOS/Android app built with Expo, offering a he
 ![Desktop Demo](./assets/Screenshots/Banner.jpg "Desktop Demo")
 
 <p align="center">
-  <a href="https://www.TinnitusHelp.me/app"><strong>➥ Live Demo</strong></a>
+  <a href="https://www.TinnitusHelp.me/app"><strong>➥ About the app</strong></a>
+   ·
+  <a href="https://apps.apple.com/de/app/tinnitushelp-me/id6741688965?l=en-GB"><strong>➥ App Store</strong></a>
+   ·
+  <a href="https://play.google.com/store/apps/details?id=com.shadev.tinnitushelpme"><strong>➥ Google Play</strong></a>
 </p>
 
 ## Overview
@@ -35,11 +39,8 @@ TinnitusHelp.me is designed to empower individuals managing tinnitus by providin
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (version 12 or above)
-- [Expo CLI](https://docs.expo.dev/workflow/expo-cli/) installed globally:
-  ```bash
-  npm install -g expo-cli
-  ```
+- [Node.js](https://nodejs.org/) (version 20 or above)
+- [Yarn](https://classic.yarnpkg.com/)
 - A Firebase project configured for push notifications
 
 ### Installation
@@ -47,15 +48,13 @@ TinnitusHelp.me is designed to empower individuals managing tinnitus by providin
 1. **Clone the repository:**
 
    ```bash
-   git clone https://github.com/yourusername/tinnitus-app.git
+   git clone https://github.com/oktayshakirov/tinnitus-app.git
    cd tinnitus-app
    ```
 
 2. **Install dependencies:**
 
    ```bash
-   npm install
-   # or
    yarn install
    ```
 
@@ -86,6 +85,15 @@ This app uses Firebase Cloud Messaging for push notifications. Ensure that you:
 - Set up a Firebase project and enable Cloud Messaging.
 - Update your Firebase configuration in your project.
 - Follow Expo's guidelines for configuring push notifications: [Using Push Notifications](https://docs.expo.dev/push-notifications/overview/).
+
+## Checks
+
+```sh
+yarn typecheck
+yarn test
+```
+
+Both run on every push through GitHub Actions.
 
 ## License
 
