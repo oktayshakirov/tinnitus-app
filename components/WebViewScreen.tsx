@@ -2,7 +2,14 @@
 // full WebView lifecycle: loader wiring, offline/error fallback, saved-content
 // URL tracking, ad hooks and the foreground-refresh policy.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  AppState,
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { WebView } from "react-native-webview";
 import { useFocusEffect } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
@@ -81,6 +88,7 @@ export default function WebViewScreen({
   const [errorKind, setErrorKind] = useState<OfflineScreenVariant | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
   const [currentUrl, setCurrentUrl] = useState(overrideUrl ?? defaultUrl);
+  const canGoBackRef = useRef(false);
   const autoRetriesRef = useRef(0);
   const autoRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -100,6 +108,7 @@ export default function WebViewScreen({
   const loadUrl = (url: string) => {
     cancelAutoRetry();
     autoRetriesRef.current = 0;
+    canGoBackRef.current = false;
     setCurrentUrl(url);
     setSavedContentUrl(url);
     setWebViewKey((prev) => prev + 1);
@@ -131,6 +140,22 @@ export default function WebViewScreen({
     useCallback(() => {
       forceRefreshSavedState();
     }, [forceRefreshSavedState])
+  );
+
+  // Android's back button returns to the page before (an article to its list)
+  // while there is one, and only then leaves the tab.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (!canGoBackRef.current || !webViewRef.current) return false;
+          webViewRef.current.goBack();
+          return true;
+        }
+      );
+      return () => subscription.remove();
+    }, [])
   );
 
   useEffect(() => {
@@ -170,7 +195,9 @@ export default function WebViewScreen({
   const handleNavigationStateChange = (navState: {
     loading?: boolean;
     url?: string;
+    canGoBack?: boolean;
   }) => {
+    canGoBackRef.current = navState.canGoBack === true;
     if (!navState.loading && navState.url) {
       setCurrentUrl(navState.url);
       setSavedContentUrl(navState.url);

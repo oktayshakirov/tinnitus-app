@@ -11,9 +11,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors } from "@/constants/Colors";
 import MaterialIcons from "@expo/vector-icons/Fontisto";
 import { useOnboarding } from "@/contexts/OnboardingContext";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { MASCOTS } from "@/services/checkin";
 
 const { width, height } = Dimensions.get("window");
+// iPhone SE and small Androids, where the dots ended up under the button.
+const short = height < 700;
 
 export default function OnboardingScreen() {
   const {
@@ -28,6 +31,12 @@ export default function OnboardingScreen() {
   } = useOnboarding();
 
   const stepData = getCurrentStepData();
+
+  useAndroidBack(() => {
+    if (!isOnboardingActive || currentStep === 0) return false;
+    previousStep();
+    return true;
+  });
 
   if (!isOnboardingActive || !stepData) return null;
 
@@ -153,7 +162,14 @@ export default function OnboardingScreen() {
                   isFirstStep && styles.fullWidthButton,
                 ]}
               >
-                <Text style={styles.primaryButtonText}>
+                <Text
+                  style={[
+                    styles.primaryButtonText,
+                    isLastStep && styles.lastStepButtonText,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   {isLastStep ? "Get Started" : "Next"}
                 </Text>
                 {!isLastStep && (
@@ -197,7 +213,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingTop: 20,
-    paddingBottom: 30,
+    paddingBottom: short ? 10 : 30,
   },
   logoContainer: {
     flex: 1,
@@ -222,7 +238,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   iconContainer: {
-    marginBottom: 40,
+    marginBottom: short ? 24 : 40,
   },
   mascot: {
     width: 120,
@@ -256,14 +272,14 @@ const styles = StyleSheet.create({
     color: Colors.icon,
     textAlign: "center",
     lineHeight: 26,
-    marginBottom: 40,
+    marginBottom: short ? 24 : 40,
     paddingHorizontal: 10,
   },
   progressContainer: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 40,
+    marginBottom: short ? 20 : 40,
   },
   progressDot: {
     width: 12,
@@ -285,7 +301,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 16,
-    paddingHorizontal: 32,
+    paddingHorizontal: 16,
     borderRadius: 12,
     flex: 1,
     shadowColor: "#000",
@@ -305,6 +321,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "600",
     marginRight: 8,
+  },
+  // No arrow next to it on the last page
+  lastStepButtonText: {
+    marginRight: 0,
   },
   secondaryButton: {
     flexDirection: "row",

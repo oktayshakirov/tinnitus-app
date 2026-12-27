@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Animated,
+  BackHandler,
   Dimensions,
 } from "react-native";
 import { Colors } from "@/constants/Colors";
@@ -28,7 +29,11 @@ type MenuItem = {
   count?: number | null;
 };
 
-export default function HeaderMenu() {
+interface HeaderMenuProps {
+  onVisibleChange?: (visible: boolean) => void;
+}
+
+export default function HeaderMenu({ onVisibleChange }: HeaderMenuProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuAnimation] = useState(new Animated.Value(0));
   const [isMenuVisible, setIsMenuVisible] = useState(false);
@@ -56,6 +61,23 @@ export default function HeaderMenu() {
       }
     });
   };
+
+  // Listens only while open, so it comes before the page's own back handling.
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        toggleMenu();
+        return true;
+      }
+    );
+    return () => subscription.remove();
+  }, [isMenuOpen]);
+
+  useEffect(() => {
+    onVisibleChange?.(isMenuVisible);
+  }, [isMenuVisible, onVisibleChange]);
 
   const menuTranslateY = menuAnimation.interpolate({
     inputRange: [0, 1],

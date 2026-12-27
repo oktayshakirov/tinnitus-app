@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import {
+  AppState,
   ScrollView,
   View,
   Text,
@@ -14,6 +15,7 @@ import {
   TextInput,
   StyleSheet,
   Keyboard,
+  Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
@@ -28,6 +30,7 @@ import {
   LEVELS,
   computeStreak,
   dateKey,
+  editingDayAfterMidnight,
   last7Levels,
   levelMeta,
   loadEntries,
@@ -75,7 +78,11 @@ export default function CheckinScreen() {
   // Which day the entry form edits — today by default, or a past day picked
   // from the calendar.
   const [editingDay, setEditingDay] = useState<string>(() => dateKey());
+  // The day this screen last took for "today". The app can stay in memory
+  // overnight, so it is compared with the clock whenever the user comes back.
+  const [knownToday, setKnownToday] = useState<string>(() => dateKey());
   const scrollRef = useRef<ScrollView>(null);
+  const noteY = useRef(0);
 
   const todayKey = dateKey();
   const todayEntry = entries[todayKey];
@@ -101,13 +108,39 @@ export default function CheckinScreen() {
     loadCustomFactors().then(setCustomFactors);
   }, []);
 
+  // On a new day, open an empty form for it instead of leaving yesterday's
+  // there to be overwritten. Returns true when the form moved to another day.
+  const moveToNewDay = useCallback(() => {
+    const today = dateKey();
+    if (today === knownToday) return false;
+    setKnownToday(today);
+    const next = editingDayAfterMidnight(editingDay, knownToday, today);
+    if (next === editingDay) return false;
+    setEditingDay(next);
+    setLevel(null);
+    setFactors([]);
+    setNote("");
+    setSelectedDay(null);
+    const now = new Date();
+    setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    return true;
+  }, [editingDay, knownToday]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") moveToNewDay();
+    });
+    return () => subscription.remove();
+  }, [moveToNewDay]);
+
   useFocusEffect(
     useCallback(() => {
       // Native screen (no WebView) — make sure a leftover global loader from a
       // WebView tab isn't left spinning when we arrive here (e.g. via widget).
       hideLoader();
-      refresh();
-    }, [hideLoader, refresh])
+      // A changed day loads its own entry through the effect above.
+      if (!moveToNewDay()) refresh();
+    }, [hideLoader, moveToNewDay, refresh])
   );
 
   const toggleFactor = (f: string) => {
@@ -143,14 +176,31 @@ export default function CheckinScreen() {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
+  // Bring the note to the top once the keyboard is up: room for several lines
+  // and the save button, also on small phones.
+  const handleNoteFocus = () => {
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: noteY.current - 16, animated: true });
+    }, 300);
+  };
+
   const handleSave = async () => {
     if (!level) return;
     Keyboard.dismiss();
-    const updated = await saveEntry(editingDay, {
-      level,
-      factors,
-      note: note.trim() || undefined,
-    });
+    let updated: CheckinMap;
+    try {
+      updated = await saveEntry(editingDay, {
+        level,
+        factors,
+        note: note.trim() || undefined,
+      });
+    } catch {
+      Alert.alert(
+        "Not saved",
+        "Your entry could not be saved on this device. Please try again."
+      );
+      return;
+    }
     setEntries({ ...updated });
     setSavedFlash(true);
     setTimeout(() => setSavedFlash(false), 2500);
@@ -188,6 +238,8 @@ export default function CheckinScreen() {
       style={styles.container}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      // Moves the note and "New factor" fields above the keyboard (iOS)
+      automaticallyAdjustKeyboardInsets
     >
       {/* Streak */}
       <View style={styles.streakCard}>
@@ -371,6 +423,10 @@ export default function CheckinScreen() {
         onChangeText={setNote}
         multiline
         maxLength={200}
+        onLayout={(e) => {
+          noteY.current = e.nativeEvent.layout.y;
+        }}
+        onFocus={handleNoteFocus}
       />
 
       <Pressable

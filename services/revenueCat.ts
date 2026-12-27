@@ -1,6 +1,7 @@
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 import Constants from "expo-constants";
 import { DEFAULT_REVENUECAT_ENTITLEMENT } from "@/constants/revenueCat";
+import { whileOwnScreen } from "@/components/ads/ownScreen";
 
 type RevenueCatRuntimeConfig = {
   apiKey?: string;
@@ -117,7 +118,7 @@ export function getPlanLabel(customerInfo: CustomerInfo | null): PlanLabel {
   return "Pro";
 }
 
-export async function presentPaywall() {
+export async function presentPaywall(quiet = false) {
   if (!isRevenueCatSupported()) return false;
 
   if (!isConfigured) {
@@ -127,10 +128,13 @@ export async function presentPaywall() {
 
   const customerInfo = await getCustomerInfo();
   if (hasProEntitlement(customerInfo)) return false;
+  if (!(await canOpenPaywall(quiet))) return false;
 
   const RevenueCatUIImport = require("react-native-purchases-ui");
   const RevenueCatUI = RevenueCatUIImport.default ?? RevenueCatUIImport;
-  await RevenueCatUI.presentPaywall({ displayCloseButton: true });
+  await whileOwnScreen("paywall", () =>
+    RevenueCatUI.presentPaywall({ displayCloseButton: true })
+  );
   return true;
 }
 
@@ -151,4 +155,31 @@ export function addCustomerInfoUpdateListener(
   return () => {
     Purchases.removeCustomerInfoUpdateListener(listener);
   };
+}
+
+/**
+ * False on Android phones that can't pay through Google Play (no Google
+ * account, a child's account, some countries). The buy page would open there
+ * with an error that can't be closed. `quiet` is for buy pages that open by
+ * themselves; after a tap the person gets to know why nothing opens.
+ */
+export async function canOpenPaywall(quiet = false): Promise<boolean> {
+  if (Platform.OS !== "android") {
+    return true;
+  }
+  try {
+    const Purchases = getPurchasesModule();
+    if (await Purchases.canMakePayments()) {
+      return true;
+    }
+  } catch {
+    return true;
+  }
+  if (!quiet) {
+    Alert.alert(
+      "Purchases not available",
+      "Google Play can't take payments on this phone right now. Please check that you're signed in to the Play Store.",
+    );
+  }
+  return false;
 }

@@ -53,26 +53,46 @@ export function dateKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-export async function loadEntries(): Promise<CheckinMap> {
+/**
+ * The day the entry form should edit once the date has changed: a form that
+ * was open for "today" moves on to the new day, a past day the user picked
+ * from the calendar stays.
+ */
+export function editingDayAfterMidnight(
+  editingDay: string,
+  previousToday: string,
+  today: string
+): string {
+  return editingDay === previousToday ? today : editingDay;
+}
+
+function parseEntries(raw: string | null): CheckinMap {
   try {
-    const raw = await AsyncStorage.getItem(ENTRIES_KEY);
     return raw ? (JSON.parse(raw) as CheckinMap) : {};
   } catch {
     return {};
   }
 }
 
+export async function loadEntries(): Promise<CheckinMap> {
+  try {
+    return parseEntries(await AsyncStorage.getItem(ENTRIES_KEY));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Throws when the phone's storage can't be read or written. Going on after a
+ * failed read would replace the whole diary with this one entry.
+ */
 export async function saveEntry(
   key: string,
   entry: CheckinEntry
 ): Promise<CheckinMap> {
-  const entries = await loadEntries();
+  const entries = parseEntries(await AsyncStorage.getItem(ENTRIES_KEY));
   entries[key] = entry;
-  try {
-    await AsyncStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
-  } catch {
-    // Storage failure — entry stays in memory for this session.
-  }
+  await AsyncStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
   return entries;
 }
 

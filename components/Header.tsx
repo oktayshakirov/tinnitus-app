@@ -6,6 +6,8 @@ import {
   Image,
   Alert,
   AppState,
+  Dimensions,
+  Platform,
 } from "react-native";
 import { Colors } from "@/constants/Colors";
 import MaterialIcons from "@expo/vector-icons/Fontisto";
@@ -28,6 +30,7 @@ const ROUTE_REFRESH_MAP: Record<string, string> = {
 
 export default function Header() {
   const [isSaving, setIsSaving] = useState(false);
+  const [isMenuVisible, setIsMenuVisible] = useState(false);
   const router = useRouter();
   const segments = useSegments();
   const currentRoute = segments[segments.length - 1] || "index";
@@ -127,7 +130,7 @@ export default function Header() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isMenuVisible && styles.coversPage]}>
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.logoContainer}
@@ -156,7 +159,7 @@ export default function Header() {
           </TouchableOpacity>
         )}
 
-        <HeaderMenu />
+        <HeaderMenu onVisibleChange={setIsMenuVisible} />
       </View>
     </View>
   );
@@ -167,6 +170,17 @@ const styles = StyleSheet.create({
     position: "relative",
     zIndex: 1000,
   },
+  // The menu hangs below the header. On Android a tap outside the header's own
+  // bounds also reaches the web page underneath, which then opens a link. While
+  // the menu is open the header therefore covers the page; the negative margin
+  // keeps the layout as it is.
+  coversPage: Platform.select({
+    android: {
+      paddingBottom: Dimensions.get("window").height,
+      marginBottom: -Dimensions.get("window").height,
+    },
+    default: {},
+  }),
   header: {
     flexDirection: "row",
     justifyContent: "space-between",

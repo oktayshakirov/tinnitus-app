@@ -1,6 +1,7 @@
 import { AppOpenAd, AdEventType } from "react-native-google-mobile-ads";
 import { getAdUnitId } from "./adConfig";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ownScreenClosed, ownScreenOpened } from "./ownScreen";
 
 let appOpenAd: AppOpenAd | null = null;
 let isAppOpenAdLoaded = false;
@@ -88,6 +89,7 @@ async function createAppOpenInstance() {
 
   appOpenListeners.push(
     ad.addAdEventListener(AdEventType.CLOSED, () => {
+      ownScreenClosed("appOpen");
       isShowingAd = false;
       isAppOpenAdLoaded = false;
       isLoadingAppOpenAd = false;
@@ -179,8 +181,10 @@ export async function showAppOpenAd() {
   if (appOpenAd && isAppOpenAdLoaded && !isShowingAd && !isLoadingAppOpenAd) {
     try {
       isShowingAd = true;
+      ownScreenOpened("appOpen");
       await appOpenAd.show();
     } catch {
+      ownScreenClosed("appOpen");
       isShowingAd = false;
       isAppOpenAdLoaded = false;
     }

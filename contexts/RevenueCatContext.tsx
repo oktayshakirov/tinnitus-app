@@ -27,7 +27,8 @@ type RevenueCatContextValue = {
   isReady: boolean;
   isSupported: boolean;
   planLabel: PlanLabel;
-  showPaywall: () => Promise<boolean>;
+  /** `quiet`: for a buy page that opens by itself, see canOpenPaywall. */
+  showPaywall: (quiet?: boolean) => Promise<boolean>;
   refreshCustomerInfo: () => Promise<void>;
   restoreUserPurchases: () => Promise<boolean>;
   // Developer-only override (no-op in production builds)
@@ -129,12 +130,12 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     return unsubscribe;
   }, [isSupported, isReady]);
 
-  const showPaywall = useCallback(async () => {
+  const showPaywall = useCallback(async (quiet = false) => {
     if (isPro) {
       return false;
     }
     try {
-      const shown = await presentPaywall();
+      const shown = await presentPaywall(quiet);
       await refreshCustomerInfo();
       return shown;
     } catch {

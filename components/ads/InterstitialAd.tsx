@@ -1,6 +1,7 @@
 import { InterstitialAd, AdEventType } from "react-native-google-mobile-ads";
 import { getAdUnitId } from "./adConfig";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ownScreenClosed, ownScreenOpened } from "./ownScreen";
 
 let interstitial: InterstitialAd | null = null;
 let isAdLoaded = false;
@@ -90,6 +91,7 @@ async function createInterstitialInstance() {
   interstitialListeners.push(
     ad.addAdEventListener(AdEventType.CLOSED, () => {
       isShowingAd = false;
+      ownScreenClosed("interstitial");
       isAdLoaded = false;
       isLoadingInterstitial = false;
       adLoadTimestamp = 0;
@@ -192,8 +194,10 @@ export async function showInterstitial(onClosed?: () => void) {
     try {
       isShowingAd = true;
       pendingOnClosed = onClosed ?? null;
+      ownScreenOpened("interstitial");
       await interstitial.show();
     } catch {
+      ownScreenClosed("interstitial");
       pendingOnClosed = null;
       isShowingAd = false;
       isAdLoaded = false;

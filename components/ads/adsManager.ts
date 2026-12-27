@@ -5,8 +5,10 @@ import { showInterstitial, ensureInterstitialLoaded } from "./InterstitialAd";
 import { showAppOpenAd, ensureAppOpenAdLoaded } from "./AppOpenAd";
 import { useRevenueCat } from "@/contexts/RevenueCatContext";
 import { useOnboarding } from "@/contexts/OnboardingContext";
+import { isOwnScreenOpen } from "./ownScreen";
 
 const AD_INTERVAL_MS = 60000;
+const MIN_BACKGROUND_FOR_APP_OPEN_AD_MS = 3000;
 
 // A backgrounded app counts as a new "session" for paywall pacing only after
 // this long away — brief app-switcher glances shouldn't inflate the count.
@@ -40,7 +42,9 @@ export function initializeGlobalAds() {}
 export function useGlobalAds() {
   const { isPro, isReady, showPaywall } = useRevenueCat();
   const appState = useRef(AppState.currentState);
-  const lastBackgroundTimeRef = useRef<number>(0);
+  // Set only when the app is really left. The notifications, or Apple's sign-in
+  // while buying, make the app "inactive"; that must not bring up an ad.
+  const leftAppAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (isPro || !isReady) {
@@ -51,11 +55,8 @@ export function useGlobalAds() {
       async (nextAppState) => {
         const currentState = appState.current;
 
-        if (
-          currentState === "active" &&
-          nextAppState.match(/inactive|background/)
-        ) {
-          lastBackgroundTimeRef.current = Date.now();
+        if (nextAppState === "background" && !isOwnScreenOpen()) {
+          leftAppAtRef.current = Date.now();
         }
 
         if (
@@ -64,9 +65,8 @@ export function useGlobalAds() {
         ) {
           const now = Date.now();
           const backgroundTime =
-            lastBackgroundTimeRef.current > 0
-              ? now - lastBackgroundTimeRef.current
-              : 0;
+            leftAppAtRef.current > 0 ? now - leftAppAtRef.current : 0;
+          leftAppAtRef.current = 0;
 
           try {
             await Promise.all([
@@ -84,7 +84,10 @@ export function useGlobalAds() {
             ? parseInt(lastAdShownString, 10)
             : 0;
 
-          if (now - lastAdShownTime > AD_INTERVAL_MS) {
+          if (
+            backgroundTime >= MIN_BACKGROUND_FOR_APP_OPEN_AD_MS &&
+            now - lastAdShownTime > AD_INTERVAL_MS
+          ) {
             try {
               await showAppOpenAd();
               await AsyncStorage.setItem("lastAdShownTime", now.toString());
@@ -123,7 +126,7 @@ export function useGlobalAds() {
             await new Promise((r) => setTimeout(r, POST_AD_PAYWALL_DELAY_MS));
             if (isPro) return;
             await recordAutoPaywallShow();
-            await showPaywall();
+            await showPaywall(true);
           })().catch(() => {});
         });
         await AsyncStorage.setItem("lastAdShownTime", now.toString());
@@ -178,7 +181,7 @@ export function useAppOpenPaywallTracking() {
     if (isProRef.current) return;
 
     await recordAutoPaywallShow();
-    await showPaywallRef.current();
+    await showPaywallRef.current(true);
   };
 
   useEffect(() => {

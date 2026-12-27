@@ -5,6 +5,7 @@ import {
   buildWidgetData,
   computeStreak,
   dateKey,
+  editingDayAfterMidnight,
   factorImpact,
   last7Levels,
   levelMeta,
@@ -19,6 +20,18 @@ const today = new Date(2026, 5, 15, 9);
 const entry = (level: number, ...factors: string[]) => ({ level, factors });
 
 beforeEach(() => saved.clear());
+
+test("an app left open overnight writes to the new day, not over yesterday", () => {
+  const [yesterday, next] = ["2026-06-14", "2026-06-15"];
+  assert.equal(editingDayAfterMidnight(yesterday, yesterday, next), next);
+});
+
+test("a past day picked from the calendar stays open after midnight", () => {
+  assert.equal(
+    editingDayAfterMidnight("2026-06-10", "2026-06-14", "2026-06-15"),
+    "2026-06-10"
+  );
+});
 
 test("a day is the user's own calendar day, not UTC", () => {
   assert.equal(dateKey(new Date(2026, 0, 5, 0, 1)), "2026-01-05");
@@ -97,6 +110,16 @@ test("entries are saved and feed the widget", async () => {
   assert.equal(widget.streak, 1);
   assert.equal(widget.todayLevel, 3);
   assert.equal(widget.last7.at(-1), 3);
+});
+
+test("a failed read never replaces the diary with one entry", async (t) => {
+  await saveEntry("2026-06-14", entry(2));
+  const read = t.mock.method(saved, "get", () => {
+    throw new Error("storage not available");
+  });
+  await assert.rejects(saveEntry("2026-06-15", entry(4)));
+  read.mock.restore();
+  assert.deepEqual(Object.keys(await loadEntries()), ["2026-06-14"]);
 });
 
 test("damaged storage starts empty instead of crashing", async () => {
